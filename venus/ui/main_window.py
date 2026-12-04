@@ -49,7 +49,7 @@ class DiagnosticsWorker(QRunnable):
                 f"DNS server: {info['dns']}",
             ]
             lines.extend(f"{check.name}: {'PASS' if check.ok else 'FAIL'} — {check.detail}" for check in checks)
-            self.signals.finished.emit("\\n".join(lines))
+            self.signals.finished.emit("\n".join(lines))
         except Exception as exc:
             self.signals.finished.emit(f"Diagnostics could not complete: {exc}")
 
