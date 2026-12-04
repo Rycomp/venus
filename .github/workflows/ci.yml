@@ -1,0 +1,37 @@
+name: Validate Venus
+
+on:
+  push:
+    branches: [main, venus-prototype]
+  pull_request:
+    branches: [main]
+
+jobs:
+  syntax-and-imports:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Compile Python files
+        run: python -m compileall -q main.py make.py venus
+      - name: Import application modules
+        run: |
+          python -c "from venus.constants import APP_NAME"
+          python -c "from venus.core.context import AppContext"
+          python -c "from venus.core.diagnostics import run_diagnostics"
+          python -c "from venus.core.history import History"
+          python -c "from venus.core.monitor import NetworkMonitor"
+          python -c "from venus.core.netservice import NetInfoService"
+          python -c "from venus.core.session import SessionManager"
+          python -c "from venus.core.settings import Settings"
+          python -c "from venus.core.tunnel import PROVIDERS"
+          python -c "from venus.ui.main_window import MainWindow"
+          python -c "from venus.ui.icons import app_icon, export_ico"
+      - name: Construct the desktop UI
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python tests/smoke.py

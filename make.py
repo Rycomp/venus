@@ -28,8 +28,9 @@ def ensure_deps() -> None:
         import PySide6  # noqa: F401
         import psutil  # noqa: F401
         import PyInstaller  # noqa: F401
+        import PIL  # noqa: F401
     except ImportError:
-        pip_install("PySide6", "psutil", "pyinstaller")
+        pip_install("PySide6", "psutil", "pyinstaller", "Pillow")
 
 
 def make_icon() -> Path:
