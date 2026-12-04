@@ -44,6 +44,8 @@ Address = ${SERVER_IP}/24
 ListenPort = ${port}
 PrivateKey = ${server_private}
 SaveConfig = false
+PostUp = iptables -A FORWARD -i %i -o %i -j ACCEPT
+PostDown = iptables -D FORWARD -i %i -o %i -j ACCEPT
 EOF
   chmod 600 "$WG_CONF"
   printf '%s\n' "$endpoint:${port}" > "$ENDPOINT_FILE"
@@ -56,9 +58,6 @@ EOF
 net.ipv4.ip_forward=1
 EOF
   sysctl --system >/dev/null
-  iptables -C FORWARD -i "$WG_IF" -o "$WG_IF" -j ACCEPT 2>/dev/null || \
-    iptables -A FORWARD -i "$WG_IF" -o "$WG_IF" -j ACCEPT
-
   if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "Status: active"; then
     ufw allow "${port}/udp"
   fi
@@ -122,6 +121,56 @@ EOF
   echo "Created client profile: $output"
   echo "Transfer it securely to the authorised device (for example, over SSH), import it into WireGuard, then delete the server-side copy."
   echo "The client can reach only the Venus private subnet; internet traffic is not routed through this tunnel."
+}
+
+remove_client() {
+  need_root remove-client
+  [[ -f "$CLIENT_DB" ]] || die "No client registry exists."
+  local name="$1" entry ip public_key marker temporary
+  safe_name "$name" || die "Invalid client name."
+  entry="$(awk -F '\\t' -v n="$name" '$1 == n {print $2 "\\t" $3}' "$CLIENT_DB")"
+  [[ -n "$entry" ]] || die "Client not found: $name"
+  IFS=  command -v wg >/dev/null || die "WireGuard is not installed."
+  wg show "$WG_IF"
+  echo
+  echo "Registered Venus clients:"
+  if [[ -s "$CLIENT_DB" ]]; then cut -f1,2 "$CLIENT_DB"; else echo "(none)"; fi
+}
+
+case "${1:-}" in
+  install) install_server ;;
+  add-client) [[ $# -eq 2 ]] || die "Usage: sudo $0 add-client CLIENT_NAME"; add_client "$2" ;;
+  remove-client) [[ $# -eq 2 ]] || die "Usage: sudo $0 remove-client CLIENT_NAME"; remove_client "$2" ;;
+  status) need_root status; show_status ;;
+  *) echo "Venus WireGuard server"; echo "Usage: sudo $0 {install|add-client NAME|remove-client NAME|status}"; exit 2 ;;
+esac
+\\t' read -r ip public_key <<< "$entry"
+
+  wg set "$WG_IF" peer "$public_key" remove
+  marker="# Venus client: $name"
+  temporary="$(mktemp)"
+  awk -v marker="$marker" '
+    function flush_block() {
+      if (block != "" && !drop) printf "%s", block
+      block = ""
+      drop = 0
+    }
+    /^\\[Peer\\]/ { flush_block(); block = $0 ORS; next }
+    block != "" {
+      block = block $0 ORS
+      if ($0 == marker) drop = 1
+      next
+    }
+    { print }
+    END { flush_block() }
+  ' "$WG_CONF" > "$temporary"
+  install -m 600 "$temporary" "$WG_CONF"
+  rm -f "$temporary"
+  awk -F '\\t' -v n="$name" '$1 != n' "$CLIENT_DB" > "${CLIENT_DB}.tmp"
+  install -m 600 "${CLIENT_DB}.tmp" "$CLIENT_DB"
+  rm -f "${CLIENT_DB}.tmp"
+  systemctl restart "wg-quick@${WG_IF}"
+  echo "Revoked client '$name' (${ip})."
 }
 
 show_status() {
