@@ -1,5 +1,9 @@
 name: Validate Venus
 
+concurrency:
+  group: venus-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main, venus-prototype]
