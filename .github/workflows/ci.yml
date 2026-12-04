@@ -31,3 +31,7 @@ jobs:
           python -c "from venus.core.tunnel import PROVIDERS"
           python -c "from venus.ui.main_window import MainWindow"
           python -c "from venus.ui.icons import app_icon, export_ico"
+      - name: Construct the desktop UI
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python tests/smoke.py
