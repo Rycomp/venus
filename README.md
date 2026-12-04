@@ -1,100 +1,95 @@
 # Venus
 
-Venus is a Windows desktop prototype for monitoring your network connection and managing an explicitly configured, authorised WireGuard tunnel. It is built with Python, PySide6 and psutil.
+Venus is a Windows desktop network monitor and authorised WireGuard client
+manager, with a companion private WireGuard server installer. It is built with
+Python, PySide6 and psutil.
 
-> **Important:** Venus is not a hosted VPN service. It does not provide VPN servers, accounts, subscriptions or internet access. A real WireGuard tunnel needs a server and a valid client profile that you own or are authorised to use. Venus does not bypass school, workplace or organisation network restrictions.
+> Venus is not a public VPN provider or Wi-Fi hotspot. The included WireGuard
+> server creates a private device-to-device overlay only. It does not route
+> general internet traffic, and Venus must not be used to bypass school,
+> workplace or organisation network rules.
 
-## Run from source
+## Build the Windows app
 
-1. Install Python 3.11 or newer.
-2. Open PowerShell in this folder.
-3. Install dependencies:
-
-   ```powershell
-   py -m pip install -r requirements.txt
-   ```
-
-4. Start Venus:
-
-   ```powershell
-   py main.py
-   ```
-
-You can also use the helper script:
+Install Python 3.11 or newer, open PowerShell in the repository folder, and run:
 
 ```powershell
-py make.py --run
+py build.py
 ```
 
-## Build Venus.exe
+The script installs any missing desktop build dependencies for the current
+Python user, generates the icon, builds a single-file Windows executable and
+copies it to `Venus.exe` in the repository root. No C++ compiler or administrator
+rights are required for the packaging step. Windows may still ask for
+administrator approval when installing or starting a WireGuard tunnel.
+
+To run from source instead:
 
 ```powershell
-py make.py
+py -m pip install -r requirements.txt
+py main.py
 ```
 
-The build script installs PySide6, psutil and PyInstaller for the current Python user, creates the app icon and packages Venus into a Windows executable. The output is copied to `Venus.exe` in the project folder.
+## Venus private network
 
-## Prototype features
+The project has two separate parts:
 
-- **Live throughput:** measures upload and download byte-rate changes on the computer's network interfaces.
-- **Connection checks:** measures latency using ICMP ping with a TCP fallback.
-- **Jitter:** calculates average variation between recent successful latency samples.
-- **Packet loss:** calculates a rolling percentage from the last 20 connection probes.
-- **Network details:** displays hostname, active IPv4 adapter, local IP, default gateway and a detected DNS server (where Windows exposes it).
-- **Diagnostics:** read-only DNS, latency and TCP/HTTPS reachability checks.
-- **Interruption history:** records detected online/offline transitions and recent monitor samples locally.
-- **Session controls:** starts and stops a monitoring session, or requests a WireGuard tunnel service using a selected profile.
-- **Settings:** configurable probe interval and latency target, with local JSON persistence.
-- **System tray:** optional minimise-to-tray behaviour where a tray is available.
+- `cloud_server/`: a small FastAPI control-plane test service for device
+  enrolment, presence, admin listing and revocation. This is not a VPN data
+  plane and does not provision WireGuard peers.
+- `cloud_server/wireguard/`: an Ubuntu/Debian server installer that creates a
+  real WireGuard private overlay, adds peers and produces client profiles.
 
-## Tunnel setup
+Read [the WireGuard server guide](cloud_server/wireguard/README.md) before
+deploying. You need a Linux host you own or are authorised to administer, a
+public IP/DNS name, and an inbound UDP port. A permanently free cloud server
+is not guaranteed; this repository cannot create a cloud VM or pay a provider.
+A parent/guardian should help with hosting accounts and any payment.
 
-1. Install the official WireGuard for Windows application.
-2. Obtain a valid `.conf` client profile from a WireGuard server you own or are authorised to access.
-3. In Venus, open **Connections**, select **WireGuard**, choose the profile and save.
-4. Start the session. Windows may require administrator approval to install the WireGuard tunnel service.
-5. Venus checks whether the Windows service reports as running. If it cannot confirm that state, it reports that honestly rather than displaying a secure connection.
+The WireGuard clients are restricted to `10.77.0.0/24`. There is no
+`0.0.0.0/0` route, NAT or internet gateway. The tunnel is for reaching the
+server and other authorised devices on the private overlay. Import a generated
+client profile into the official WireGuard for Windows app, then select that
+profile in Venus under **Connections**.
 
-The monitor-only provider is selected by default. A monitor-only session does **not** encrypt traffic, change your public IP or route traffic through a cloud server.
+## Wi-Fi hotspot on Windows\n\nOpen Venus **Hotspot** and choose **Open Windows Hotspot Settings**. Windows 10/11 controls the network name, password, compatible Wi-Fi adapter, and which connection is shared. In Windows, select the internet connection to share, choose Wi-Fi, and turn on Mobile hotspot. Nearby devices can then join using the credentials shown by Windows.\n\nVenus delegates hotspot operation to Windows rather than silently changing adapter or firewall settings. A compatible Wi-Fi adapter and any permissions required by Windows are still necessary. The local hotspot is separate from the remote WireGuard overlay. Use sharing only on connections and devices you are authorised to manage.\n\n## Desktop features
 
-## Local data and privacy
+- Live upload/download throughput from local adapter counters.
+- Latency, jitter and rolling packet-loss estimates.
+- Network adapter, local IP, gateway and DNS details.
+- Read-only DNS, latency and TCP/HTTPS diagnostics.
+- Local interruption history and monitoring sessions.
+- Explicitly configured WireGuard tunnel control.\n- Windows Mobile Hotspot integration through the native settings page.
+- Settings persistence and optional system-tray behaviour.
 
-Settings, monitoring history and the application log are stored under:
+## Local API test
 
-```
-%APPDATA%\\Venus
-```
+Install all dependencies and start the control-plane service locally:
 
-Venus does not need a Venus account or cloud backend for local monitoring. Network probes contact the configured latency target and the public test hosts shown in Diagnostics. No background speed test is included.
-
-## Project structure
-
-```
-main.py
-make.py
-requirements.txt
-venus/
-  constants.py
-  core/
-    context.py
-    diagnostics.py
-    history.py
-    monitor.py
-    netservice.py
-    probes.py
-    session.py
-    settings.py
-    tasks.py
-    tunnel.py
-  ui/
-    icons.py
-    main_window.py
+```powershell
+py -m pip install -r requirements.txt
+$env:VENUS_ENROLLMENT_KEY = py -c "import secrets; print(secrets.token_urlsafe(32))"
+$env:VENUS_ADMIN_KEY = py -c "import secrets; print(secrets.token_urlsafe(32))"
+py -m uvicorn cloud_server.app:app --host 127.0.0.1 --port 8765
 ```
 
-## Prototype limitations
+The service is local-only by default. See [cloud server documentation](cloud_server/README.md).
 
-- No cloud gateway is included or hosted by this repository.
-- No user accounts, billing, device portal or multi-region network exists yet.
-- WireGuard setup depends on Windows, the official WireGuard application, a valid profile and Windows permissions.
-- Network metrics are estimates from local adapter counters and periodic probes; they are not a carrier-grade measurement system.
-- The prototype has not undergone an independent security audit. Do not treat it as a production VPN product.
+## Tests
+
+```powershell
+py -m pip install -r requirements-dev.txt
+py -m pytest -q
+```
+
+GitHub Actions also checks the Windows app/API and validates the Linux installer
+script syntax.
+
+## Security and limitations
+
+- The project has not undergone an independent security audit.
+- Keep server private keys, client profiles, enrolment keys and admin keys secret.
+- Do not expose the early control-plane API directly to the public internet.
+- Use only on devices and networks you own or are authorised to administer.
+- Public deployment requires appropriate hosting, TLS for any public API,
+  firewall review, updates, backups, monitoring and abuse controls.

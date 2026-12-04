@@ -1,8 +1,8 @@
 """Build Venus into a single Windows executable.
 
-    py make.py          -> installs what is needed (no admin rights required),
-                           generates the icon and produces Venus.exe next to this file.
-    py make.py --run    -> just launch the app from source instead of building.
+    py build.py         -> installs desktop build dependencies and creates Venus.exe.
+    py make.py          -> backwards-compatible alias for the same build.
+    py make.py --run    -> launches Venus from source.
 """
 from __future__ import annotations
 
@@ -17,20 +17,31 @@ ASSETS = ROOT / "assets"
 
 
 def pip_install(*packages: str) -> None:
-    cmd = [sys.executable, "-m", "pip", "install", "--user", "--disable-pip-version-check", *packages]
+    cmd = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check"]
+    if sys.prefix == getattr(sys, "base_prefix", sys.prefix):
+        cmd.append("--user")
+    cmd.extend(packages)
     print(">", " ".join(cmd))
     if subprocess.call(cmd) != 0:
-        raise SystemExit("Could not install the required packages. Check your internet connection.")
+        raise SystemExit("Could not install required packages. Check Python and your internet connection.")
 
 
 def ensure_deps() -> None:
-    try:
-        import PySide6  # noqa: F401
-        import psutil  # noqa: F401
-        import PyInstaller  # noqa: F401
-        import PIL  # noqa: F401
-    except ImportError:
-        pip_install("PySide6", "psutil", "pyinstaller", "Pillow")
+    if sys.version_info < (3, 11):
+        raise SystemExit("Venus requires Python 3.11 or newer.")
+    missing = []
+    for module, package in (
+        ("PySide6", "PySide6"),
+        ("psutil", "psutil"),
+        ("PyInstaller", "pyinstaller"),
+        ("PIL", "Pillow"),
+    ):
+        try:
+            __import__(module)
+        except ImportError:
+            missing.append(package)
+    if missing:
+        pip_install(*missing)
 
 
 def make_icon() -> Path:
@@ -46,11 +57,11 @@ def make_icon() -> Path:
     return ico
 
 
-def build() -> None:
+def build() -> Path:
     ensure_deps()
     ico = make_icon()
-    for d in ("build", "dist"):
-        shutil.rmtree(ROOT / d, ignore_errors=True)
+    for directory in ("build", "dist"):
+        shutil.rmtree(ROOT / directory, ignore_errors=True)
     cmd = [
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile", "--windowed",
         "--name", "Venus", "--icon", str(ico),
@@ -62,18 +73,23 @@ def build() -> None:
     ]
     print(">", " ".join(cmd))
     if subprocess.call(cmd, cwd=ROOT) != 0:
-        raise SystemExit("PyInstaller failed. Scroll up for the error.")
-    exe = ROOT / "dist" / ("Venus.exe" if os.name == "nt" else "Venus")
-    if exe.exists():
-        target = ROOT / exe.name
-        shutil.copy2(exe, target)
-        print(f"\nDone. Your application is here:\n  {target}")
-    else:
-        raise SystemExit("Build finished but Venus.exe was not found.")
+        raise SystemExit("PyInstaller failed. Scroll up for the first error.")
+    executable = ROOT / "dist" / ("Venus.exe" if os.name == "nt" else "Venus")
+    if not executable.is_file():
+        raise SystemExit("Build finished but the executable was not found.")
+    target = ROOT / executable.name
+    shutil.copy2(executable, target)
+    print(f"\nBuild complete: {target}")
+    return target
+
+
+def main() -> int:
+    if "--run" in sys.argv:
+        ensure_deps()
+        return subprocess.call([sys.executable, str(ROOT / "main.py")])
+    build()
+    return 0
 
 
 if __name__ == "__main__":
-    if "--run" in sys.argv:
-        ensure_deps()
-        sys.exit(subprocess.call([sys.executable, str(ROOT / "main.py")]))
-    build()
+    raise SystemExit(main())
