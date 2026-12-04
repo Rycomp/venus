@@ -42,8 +42,8 @@ Address = ${SERVER_IP}/24
 ListenPort = ${port}
 PrivateKey = ${server_private}
 SaveConfig = false
-PostUp = iptables -A FORWARD -i %i -o %i -j ACCEPT
-PostDown = iptables -D FORWARD -i %i -o %i -j ACCEPT
+PostUp = iptables -A INPUT -i %i -j ACCEPT; iptables -A FORWARD -i %i -o %i -j ACCEPT
+PostDown = iptables -D INPUT -i %i -j ACCEPT; iptables -D FORWARD -i %i -o %i -j ACCEPT
 EOF
   chmod 600 "$WG_CONF"
   printf '%s\n' "$endpoint:${port}" > "$ENDPOINT_FILE"
