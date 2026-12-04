@@ -1,5 +1,7 @@
-"""Vector-drawn Venus application icon."""
-from PySide6.QtCore import Qt
+"""Vector-drawn Venus application icon with a Windows ICO export."""
+from __future__ import annotations
+from io import BytesIO
+from PySide6.QtCore import Qt, QBuffer, QIODevice
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap, QRadialGradient, QPen, QBrush
 
 def _pixmap(size: int = 256) -> QPixmap:
@@ -26,4 +28,11 @@ def app_icon() -> QIcon:
     return QIcon(_pixmap())
 
 def export_ico(path: str) -> None:
-    _pixmap(256).save(path, "ICO")
+    from PIL import Image
+    pixmap = _pixmap(256)
+    buffer = QBuffer()
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    if not pixmap.save(buffer, "PNG"):
+        raise RuntimeError("Qt could not render the Venus icon as PNG.")
+    image = Image.open(BytesIO(bytes(buffer.data()))).convert("RGBA")
+    image.save(path, format="ICO", sizes=[(256, 256), (128, 128), (64, 64), (32, 32), (16, 16)])
