@@ -2,22 +2,25 @@ name: Validate Venus
 
 on:
   push:
-    branches: [main, venus-prototype]
+    branches: [main, venus-prototype, venus-network-0.1]
   pull_request:
     branches: [main]
 
 jobs:
-  syntax-and-imports:
+  windows-tests:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
       - name: Install dependencies
-        run: python -m pip install -r requirements.txt
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install -r requirements-dev.txt
       - name: Compile Python files
-        run: python -m compileall -q main.py make.py venus
+        run: python -m compileall -q main.py make.py build.py venus cloud_server tests
       - name: Import application modules
         run: |
           python -c "from venus.constants import APP_NAME"
@@ -31,7 +34,17 @@ jobs:
           python -c "from venus.core.tunnel import PROVIDERS"
           python -c "from venus.ui.main_window import MainWindow"
           python -c "from venus.ui.icons import app_icon, export_ico"
+          python -c "from cloud_server.app import app"
+      - name: Test network API
+        run: python -m pytest -q tests/test_cloud_server.py
       - name: Construct the desktop UI
         env:
           QT_QPA_PLATFORM: offscreen
         run: python tests/smoke.py
+
+  linux-wireguard-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate deployment script syntax
+        run: bash -n cloud_server/wireguard/venus-wireguard.sh
