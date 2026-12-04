@@ -45,6 +45,7 @@ script opens it in UFW if UFW is active.
 ```bash
 sudo ./venus-wireguard.sh add-client laptop
 sudo ./venus-wireguard.sh add-client desktop
+sudo ./venus-wireguard.sh remove-client desktop
 sudo ./venus-wireguard.sh status
 ```
 
@@ -52,9 +53,8 @@ Each client gets a unique address and a profile at
 `/root/venus-client-NAME.conf`. Transfer the profile securely to that device,
 import it into the official WireGuard client, and delete the server-side copy
 after transfer. A profile contains a private key: never commit it, post it, or
-send it in a public chat. Revoke a device by removing its `[Peer]` block from
-`/etc/wireguard/wg0.conf`, applying `wg set wg0 peer PUBLIC_KEY remove`, and
-restarting `wg-quick@wg0`.
+send it in a public chat. Revoke a device with `sudo ./venus-wireguard.sh remove-client NAME`. This removes
+the peer from the running interface and persistent configuration.
 
 ## Connect Venus on Windows
 
