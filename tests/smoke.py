@@ -19,7 +19,8 @@ netservice = NetInfoService(monitor)
 session = SessionManager(settings, monitor, history)
 context = AppContext(settings, history, monitor, netservice, session)
 window = MainWindow(context)
-assert window.pages.count() == 7, "Expected seven application pages"\nassert window.hotspot_button is not None, "Hotspot settings button was not created"
+assert window.pages.count() == 7, "Expected seven application pages"
+assert window.hotspot_button is not None, "Hotspot settings button was not created"
 assert window.loss_card is not None, "Packet-loss metric card was not created"
 window.close()
 print("Venus UI smoke test passed.")
