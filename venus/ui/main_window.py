@@ -1,15 +1,14 @@
 """Main Venus desktop interface."""
 from __future__ import annotations
 import socket
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtCore import Qt, QTimer, QObject, Signal, QRunnable, QThreadPool
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLabel, QPushButton, QFrame,
     QStackedWidget, QGridLayout, QComboBox, QLineEdit, QFileDialog, QMessageBox,
     QScrollArea, QSystemTrayIcon, QMenu, QApplication, QFormLayout, QCheckBox
 )
 from venus.ui.icons import app_icon
-from venus.core.probes import ping, tcp_check
+from venus.core.diagnostics import run_diagnostics as perform_diagnostics
 
 LIGHT = """
 QMainWindow, QWidget { background:#f6f8fc; color:#172033; font-family:'Segoe UI'; font-size:13px; }
@@ -28,6 +27,31 @@ QLineEdit, QComboBox { background:white; border:1px solid #dfe5ef; border-radius
 def apply_theme(theme: str = "light") -> None:
     app = QApplication.instance()
     if app: app.setStyleSheet(LIGHT)
+
+class DiagnosticsSignals(QObject):
+    finished = Signal(str)
+
+class DiagnosticsWorker(QRunnable):
+    def __init__(self, target: str, netservice) -> None:
+        super().__init__()
+        self.target, self.netservice = target, netservice
+        self.signals = DiagnosticsSignals()
+
+    def run(self) -> None:
+        try:
+            info = self.netservice.refresh()
+            checks = perform_diagnostics(self.target)
+            lines = [
+                f"Device: {info['hostname']}",
+                f"Adapter: {info['adapter']}",
+                f"Local IP: {info['local_ip']}",
+                f"Default gateway: {info['gateway']}",
+                f"DNS server: {info['dns']}",
+            ]
+            lines.extend(f"{check.name}: {'PASS' if check.ok else 'FAIL'} — {check.detail}" for check in checks)
+            self.signals.finished.emit("\\n".join(lines))
+        except Exception as exc:
+            self.signals.finished.emit(f"Diagnostics could not complete: {exc}")
 
 class MetricCard(QFrame):
     def __init__(self, title: str, value: str, detail: str = "") -> None:
@@ -132,7 +156,7 @@ class MainWindow(QMainWindow):
 
         page, l = self._page("Diagnostics", "Run basic connectivity checks. Tests are read-only and do not alter network settings.")
         self.diag_status = QLabel("Ready to run diagnostics."); self.diag_status.setObjectName("Muted"); l.addWidget(self.diag_status)
-        run = QPushButton("Run diagnostics"); run.setObjectName("Primary"); run.clicked.connect(self.run_diagnostics); l.addWidget(run)
+        self.diag_button = QPushButton("Run diagnostics"); self.diag_button.setObjectName("Primary"); self.diag_button.clicked.connect(self.run_diagnostics); l.addWidget(self.diag_button)
         self.diag_results = QLabel("Results will appear here."); self.diag_results.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse); self.diag_results.setWordWrap(True)
         box = QFrame(); box.setObjectName("Card"); bl = QVBoxLayout(box); bl.addWidget(self.diag_results); l.addWidget(box); l.addStretch()
 
@@ -203,22 +227,18 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self,"Venus","Settings saved.")
 
     def run_diagnostics(self):
-        self.diag_status.setText("Running checks…")
-        QApplication.processEvents()
-        lines = []
-        info = self.ctx.netservice.refresh()
-        lines.append(f"Adapter: {info['adapter']}")
-        lines.append(f"Local IP: {info['local_ip']}")
-        lines.append(f"Default gateway: {info['gateway']}")
-        lines.append(f"DNS server: {info['dns']}")
-        latency = ping(str(self.ctx.settings.get("latency_target","1.1.1.1")),2)
-        lines.append(f"Latency target: {'reachable in '+str(latency)+' ms' if latency is not None else 'no response'}")
-        ok, message = tcp_check("1.1.1.1",443,3)
-        lines.append(f"HTTPS network path: {'reachable' if ok else 'unavailable'} ({message})")
-        ok, message = tcp_check("example.com",443,3)
-        lines.append(f"DNS + HTTPS: {'reachable' if ok else 'unavailable'} ({message})")
-        self.diag_results.setText("\n".join(lines))
-        self.diag_status.setText("Diagnostics completed. A failed test can also indicate a firewall or network policy.")
+        self.diag_status.setText("Running checks in the background…")
+        self.diag_button.setEnabled(False)
+        worker = DiagnosticsWorker(str(self.ctx.settings.get("latency_target", "1.1.1.1")), self.ctx.netservice)
+        worker.signals.finished.connect(self.finish_diagnostics)
+        self._diagnostics_worker = worker
+        QThreadPool.globalInstance().start(worker)
+
+    def finish_diagnostics(self, result: str):
+        self.diag_results.setText(result)
+        self.diag_status.setText("Diagnostics completed. Failed tests can indicate a firewall or network policy.")
+        self.diag_button.setEnabled(True)
+        self._diagnostics_worker = None
 
     def refresh_diagnostics(self):
         pass
