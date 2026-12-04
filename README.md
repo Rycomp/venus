@@ -2,7 +2,7 @@
 
 Venus is a Windows desktop prototype for monitoring your network connection and managing an explicitly configured, authorised WireGuard tunnel. It is built with Python, PySide6 and psutil.
 
-> **Important:** Venus is not a hosted VPN service. It does not provide VPN servers, accounts, subscriptions or internet access. A real WireGuard tunnel needs a server and a valid client profile that you own or are authorised to use. Venus does not bypass school, workplace or organisation network restrictions.
+> **Important:** Venus is not yet a hosted VPN service. The new Venus Network 0.1 backend is a local control-plane test for device enrollment and presence; it does not route packets, create Wi-Fi, or provide internet access. Venus does not bypass school, workplace or organisation network restrictions.
 
 ## Run from source
 
@@ -47,6 +47,14 @@ The build script installs PySide6, psutil and PyInstaller for the current Python
 - **Settings:** configurable probe interval and latency target, with local JSON persistence.
 - **System tray:** optional minimise-to-tray behaviour where a tray is available.
 
+## Venus Network 0.1 — local test backend
+
+The `cloud_server/` folder contains a FastAPI control-plane prototype. It can create a test network record, enrol named devices, allocate documentation-only test addresses, report device presence, list devices with an admin key, and revoke devices.
+
+Follow [cloud_server/README.md](cloud_server/README.md) to run it locally. It binds to `127.0.0.1` by default and requires locally generated enrollment/admin keys.
+
+**Important:** this milestone is not a data plane. Assigned test addresses are not reachable; there is no WireGuard peer provisioning, virtual adapter, packet routing, Wi-Fi access point, internet sharing, or deployed cloud host yet. Do not expose this prototype publicly.
+
 ## Tunnel setup
 
 1. Install the official WireGuard for Windows application.
@@ -65,7 +73,7 @@ Settings, monitoring history and the application log are stored under:
 %APPDATA%\\Venus
 ```
 
-Venus does not need a Venus account or cloud backend for local monitoring. Network probes contact the configured latency target and the public test hosts shown in Diagnostics. No background speed test is included.
+The local network API stores its device registry in a SQLite file (by default `venus-network.sqlite3` in the server's working directory). Device tokens are stored as SHA-256 hashes. The raw token is returned only at enrolment and must be kept private. Do not commit keys, tokens or database files.
 
 ## Project structure
 
@@ -73,28 +81,19 @@ Venus does not need a Venus account or cloud backend for local monitoring. Netwo
 main.py
 make.py
 requirements.txt
+cloud_server/
+  app.py
+  README.md
 venus/
   constants.py
   core/
-    context.py
-    diagnostics.py
-    history.py
-    monitor.py
-    netservice.py
-    probes.py
-    session.py
-    settings.py
-    tasks.py
-    tunnel.py
   ui/
-    icons.py
-    main_window.py
 ```
 
-## Prototype limitations
+## Limitations and safety
 
-- No cloud gateway is included or hosted by this repository.
-- No user accounts, billing, device portal or multi-region network exists yet.
-- WireGuard setup depends on Windows, the official WireGuard application, a valid profile and Windows permissions.
-- Network metrics are estimates from local adapter counters and periodic probes; they are not a carrier-grade measurement system.
-- The prototype has not undergone an independent security audit. Do not treat it as a production VPN product.
+- The local backend is an early development prototype, not an independently audited security product.
+- No production cloud gateway, billing, subscriptions or public sign-up service exists.
+- A real private network still needs secure peer provisioning and a tested WireGuard data plane.
+- Any eventual public deployment needs TLS, firewall review, key rotation, abuse controls, backups, monitoring and a cost review.
+- Use only on devices and networks you own or are authorised to administer. Do not use Venus to evade school, workplace or organisation network rules.
