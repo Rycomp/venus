@@ -52,14 +52,14 @@ server and other authorised devices on the private overlay. Import a generated
 client profile into the official WireGuard for Windows app, then select that
 profile in Venus under **Connections**.
 
-## Desktop features
+## Wi-Fi hotspot on Windows\n\nOpen Venus **Hotspot** and choose **Open Windows Hotspot Settings**. Windows 10/11 controls the network name, password, compatible Wi-Fi adapter, and which connection is shared. In Windows, select the internet connection to share, choose Wi-Fi, and turn on Mobile hotspot. Nearby devices can then join using the credentials shown by Windows.\n\nVenus delegates hotspot operation to Windows rather than silently changing adapter or firewall settings. A compatible Wi-Fi adapter and any permissions required by Windows are still necessary. The local hotspot is separate from the remote WireGuard overlay. Use sharing only on connections and devices you are authorised to manage.\n\n## Desktop features
 
 - Live upload/download throughput from local adapter counters.
 - Latency, jitter and rolling packet-loss estimates.
 - Network adapter, local IP, gateway and DNS details.
 - Read-only DNS, latency and TCP/HTTPS diagnostics.
 - Local interruption history and monitoring sessions.
-- Explicitly configured WireGuard tunnel control.
+- Explicitly configured WireGuard tunnel control.\n- Windows Mobile Hotspot integration through the native settings page.
 - Settings persistence and optional system-tray behaviour.
 
 ## Local API test
