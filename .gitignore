@@ -1,11 +1,6 @@
 __pycache__/
-*.py[cod]
-*.log
-.venv/
-venv/
-.env
+*.pyc
 build/
-dist/
-*.spec
-Venus.exe
-assets/venus.ico
+*.img
+*.iso
+*.qcow2
