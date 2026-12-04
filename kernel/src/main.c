@@ -15,11 +15,14 @@ struct limine_framebuffer {
 struct limine_framebuffer_request { uint64_t id[4]; uint64_t revision; struct limine_framebuffer_response *response; };
 
 LIMINE_REQUESTS_START
+static volatile uint64_t requests_start[2] = {0xf6b8f4b39de7d1ae, 0xfab91a6940fcb9cf};
+LIMINE_REQUESTS
 static volatile uint64_t base_revision[3] = {0xf9562b2d5c95a6c8, 0x6a7b384944536bdc, 3};
 LIMINE_REQUESTS_END
+static volatile uint64_t requests_end[2] __attribute__((used, section(".limine_requests_end"))) = {0xadc0e0531bb10d03, 0x9572709f31764c62};
 LIMINE_REQUESTS
 static volatile struct limine_framebuffer_request framebuffer_request = {
-    .id = {0x9d5827dcd881dd75, 0xa3148604f6fab11b, 0x0a82e883a194f07b, 0xc7b1dd30df4c8b88},
+    .id = {0xc7b1dd30df4c8b88, 0x0a82e883a194f07b, 0x9d5827dcd881dd75, 0xa3148604f6fab11b},
     .revision = 0, .response = NULL
 };
 static struct limine_framebuffer *fb;
