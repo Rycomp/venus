@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
 )
 from venus.ui.icons import app_icon
 from venus.core.diagnostics import run_diagnostics as perform_diagnostics
+from venus.core.hotspot import hotspot_capability_message, open_mobile_hotspot_settings
 
 LIGHT = """
 QMainWindow, QWidget { background:#f6f8fc; color:#172033; font-family:'Segoe UI'; font-size:13px; }
@@ -82,7 +83,7 @@ class MainWindow(QMainWindow):
         brand = QLabel("◉  VENUS"); brand.setStyleSheet("font-size:20px;font-weight:800;letter-spacing:2px;color:#5650c9;padding:8px;")
         sl.addWidget(brand); sl.addSpacing(20)
         self.nav_buttons = []
-        for i, name in enumerate(["Overview","Network","Connections","Diagnostics","Settings","About"]):
+        for i, name in enumerate(["Overview","Network","Connections","Hotspot","Diagnostics","Settings","About"]):
             b = QPushButton(name); b.setObjectName("Nav"); b.setCheckable(True)
             b.clicked.connect(lambda checked=False, idx=i: self.navigate(idx))
             sl.addWidget(b); self.nav_buttons.append(b)
@@ -154,6 +155,27 @@ class MainWindow(QMainWindow):
         note = QLabel("WireGuard for Windows must be installed. Windows may request administrator approval to create a tunnel service. Only connect to servers you own or are authorised to access.")
         note.setWordWrap(True); note.setObjectName("Muted"); l.addWidget(note); l.addStretch()
 
+        page, l = self._page("Wi-Fi Hotspot", "Share this PC's internet connection with nearby devices using Windows Mobile Hotspot.")
+        card = QFrame(); card.setObjectName("Card"); hot = QVBoxLayout(card); hot.setContentsMargins(20,20,20,20)
+        hot.addWidget(QLabel("Windows Mobile Hotspot", objectName="Section"))
+        self.hotspot_status = QLabel(hotspot_capability_message())
+        self.hotspot_status.setWordWrap(True); self.hotspot_status.setObjectName("Muted")
+        hot.addWidget(self.hotspot_status)
+        self.hotspot_button = QPushButton("Open Windows Hotspot Settings")
+        self.hotspot_button.setObjectName("Primary")
+        self.hotspot_button.clicked.connect(self.open_hotspot_settings)
+        hot.addWidget(self.hotspot_button)
+        l.addWidget(card)
+        info = QFrame(); info.setObjectName("Card"); info_layout = QVBoxLayout(info)
+        info_layout.setContentsMargins(20,16,20,16)
+        info_layout.addWidget(QLabel("How to turn it on", objectName="Section"))
+        steps = QLabel("1. Open Windows Hotspot Settings above.\\n2. Choose the internet connection to share.\\n3. Set 'Share over' to Wi-Fi.\\n4. Turn on Mobile hotspot.\\n5. Connect your other devices using the network name and password shown by Windows.")
+        steps.setWordWrap(True); info_layout.addWidget(steps)
+        l.addWidget(info)
+        warning = QLabel("Windows creates and broadcasts the local Wi-Fi network. Venus does not generate a Wi-Fi signal itself, store your hotspot password, or bypass adapter, administrator or network-policy restrictions. The cloud WireGuard network is separate from this local hotspot.")
+        warning.setWordWrap(True); warning.setObjectName("Muted"); l.addWidget(warning)
+        l.addStretch()
+
         page, l = self._page("Diagnostics", "Run basic connectivity checks. Tests are read-only and do not alter network settings.")
         self.diag_status = QLabel("Ready to run diagnostics."); self.diag_status.setObjectName("Muted"); l.addWidget(self.diag_status)
         self.diag_button = QPushButton("Run diagnostics"); self.diag_button.setObjectName("Primary"); self.diag_button.clicked.connect(self.run_diagnostics); l.addWidget(self.diag_button)
@@ -209,6 +231,12 @@ class MainWindow(QMainWindow):
     def update_network(self, data: dict):
         for key, value in data.items():
             if key in self.network_values: self.network_values[key].setText(str(value))
+
+    def open_hotspot_settings(self):
+        ok, message = open_mobile_hotspot_settings()
+        self.hotspot_status.setText(message)
+        if not ok:
+            QMessageBox.warning(self, "Venus Hotspot", message)
 
     def choose_profile(self):
         path, _ = QFileDialog.getOpenFileName(self,"Choose WireGuard profile","","WireGuard profile (*.conf)")
