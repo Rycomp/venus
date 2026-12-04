@@ -41,6 +41,16 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: python tests/smoke.py
+      - name: Build the Windows executable
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python build.py
+      - name: Upload Venus executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: Venus-Windows
+          path: Venus.exe
+          if-no-files-found: error
 
   linux-wireguard-script:
     runs-on: ubuntu-latest
