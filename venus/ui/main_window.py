@@ -230,7 +230,9 @@ class MainWindow(QMainWindow):
         if self.ctx.settings.get("minimize_to_tray",False) and self.tray.available:
             event.ignore(); self.hide()
         else:
-            self.ctx.monitor.stop(); event.accept()
+            self.ctx.monitor.stop()
+            event.accept()
+            QApplication.quit()
 
 class Tray:
     def __init__(self, window):
