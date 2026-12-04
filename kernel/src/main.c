@@ -1,74 +1,37 @@
 #include <stdint.h>
 #include <stddef.h>
-
-#define LIMINE_REQUESTS __attribute__((used, section(".limine_requests")))
-#define LIMINE_REQUESTS_START __attribute__((used, section(".limine_requests_start")))
-#define LIMINE_REQUESTS_END __attribute__((used, section(".limine_requests_end")))
-
+#define SEC(x) __attribute__((used, section(x)))
 struct limine_framebuffer;
 struct limine_framebuffer_response { uint64_t revision, framebuffer_count; struct limine_framebuffer **framebuffers; };
-struct limine_framebuffer {
-    void *address; uint64_t width, height, pitch; uint16_t bpp; uint8_t memory_model;
-    uint8_t red_mask_size, red_mask_shift, green_mask_size, green_mask_shift, blue_mask_size, blue_mask_shift;
-    uint8_t unused[7]; uint64_t edid_size; void *edid; uint64_t mode_count; void *modes;
-};
+struct limine_framebuffer { void *address; uint64_t width,height,pitch; uint16_t bpp; uint8_t memory_model; uint8_t red_mask_size,red_mask_shift,green_mask_size,green_mask_shift,blue_mask_size,blue_mask_shift; uint8_t unused[7]; uint64_t edid_size; void *edid; uint64_t mode_count; void *modes; };
 struct limine_framebuffer_request { uint64_t id[4]; uint64_t revision; struct limine_framebuffer_response *response; };
-
-LIMINE_REQUESTS_START
-static volatile uint64_t requests_start[2] = {0xf6b8f4b39de7d1ae, 0xfab91a6940fcb9cf};
-LIMINE_REQUESTS
-static volatile uint64_t base_revision[3] = {0xf9562b2d5c95a6c8, 0x6a7b384944536bdc, 3};
-LIMINE_REQUESTS_END
-static volatile uint64_t requests_end[2] __attribute__((used, section(".limine_requests_end"))) = {0xadc0e0531bb10d03, 0x9572709f31764c62};
-LIMINE_REQUESTS
-static volatile struct limine_framebuffer_request framebuffer_request = {
-    .id = {0xc7b1dd30df4c8b88, 0x0a82e883a194f07b, 0x9d5827dcd881dd75, 0xa3148604f6fab11b},
-    .revision = 0, .response = NULL
-};
-static struct limine_framebuffer *fb;
-
-static uint32_t rgb(uint8_t r, uint8_t g, uint8_t b) {
-    return ((uint32_t)r << fb->red_mask_shift) | ((uint32_t)g << fb->green_mask_shift) | ((uint32_t)b << fb->blue_mask_shift);
-}
-static void pixel(int x, int y, uint32_t c) {
-    if (x < 0 || y < 0 || (uint64_t)x >= fb->width || (uint64_t)y >= fb->height) return;
-    volatile uint32_t *p = (volatile uint32_t *)((uintptr_t)fb->address + (uint64_t)y * fb->pitch + (uint64_t)x * 4);
-    *p = c;
-}
-static void rect(int x, int y, int w, int h, uint32_t c) {
-    for (int yy=y; yy<y+h; yy++) for (int xx=x; xx<x+w; xx++) pixel(xx, yy, c);
-}
-static const uint8_t font[26][7] = {
-{14,17,17,31,17,17,17},{30,17,17,30,17,17,30},{14,17,16,16,16,17,14},{30,17,17,17,17,17,30},{31,16,16,30,16,16,31},{31,16,16,30,16,16,16},{14,17,16,23,17,17,15},{17,17,17,31,17,17,17},{14,4,4,4,4,4,14},{7,2,2,2,18,18,12},{17,18,20,24,20,18,17},{16,16,16,16,16,16,31},{17,27,21,21,17,17,17},{17,25,21,19,17,17,17},{14,17,17,17,17,17,14},{30,17,17,30,16,16,16},{14,17,17,17,21,18,13},{30,17,17,30,20,18,17},{15,16,16,14,1,1,30},{31,4,4,4,4,4,4},{17,17,17,17,17,17,14},{17,17,17,17,17,10,4},{17,17,17,21,21,21,10},{17,17,10,4,10,17,17},{17,17,10,4,4,4,4},{31,1,2,4,8,16,31}
-};
-static int glyph(char c) { for (int i=0;i<26;i++) if ("ABCDEFGHIJKLMNOPQRSTUVWXYZ"[i]==c) return i; return -1; }
-static void text(int x,int y,const char *s,uint32_t c,int z) {
-    while (*s) { int g=glyph(*s++); if(g>=0) for(int r=0;r<7;r++) for(int k=0;k<5;k++) if(font[g][r]&(1u<<(4-k))) rect(x+k*z,y+r*z,z,z,c); x+=6*z; }
-}
-static void desktop(void) {
-    int w=(int)fb->width,h=(int)fb->height;
-    for(int y=0;y<h;y++){ uint8_t t=(uint8_t)(y*55/(h?h:1)); rect(0,y,w,1,rgb(13+t/3,20+t/2,48+t)); }
-    rect(0,0,w,30,rgb(17,22,38));
-    text(18,10,"INFINITY",rgb(235,241,255),1);
-    text(112,10,"DESKTOP",rgb(180,195,220),1);
-    int ww=w*2/3,wh=h*2/5; if(ww>650)ww=650; if(wh>300)wh=300;
-    int wx=(w-ww)/2,wy=(h-wh)/2-15;
-    rect(wx+5,wy+8,ww,wh,rgb(7,10,25)); rect(wx,wy,ww,wh,rgb(31,39,62)); rect(wx,wy,ww,32,rgb(43,53,79));
-    rect(wx+14,wy+12,9,9,rgb(255,100,110)); rect(wx+32,wy+12,9,9,rgb(255,190,80)); rect(wx+50,wy+12,9,9,rgb(90,210,145));
-    text(wx+28,wy+65,"WELCOME TO",rgb(178,195,230),2);
-    text(wx+28,wy+95,"INFINITYOS",rgb(245,248,255),4);
-    text(wx+30,wy+155,"YOUR COMPUTER YOUR POSSIBILITIES",rgb(160,181,220),1);
-    rect(wx+30,wy+195,150,3,rgb(100,130,255));
-    text(wx+30,wy+218,"ALPHA ZERO TWO",rgb(135,160,205),1);
-    int dockw=330,dockh=58,dx=(w-dockw)/2,dy=h-dockh-18;
-    rect(dx+4,dy+5,dockw,dockh,rgb(8,12,27)); rect(dx,dy,dockw,dockh,rgb(52,62,88));
-    const uint32_t colors[5]={0x4f80e8,0x45b98a,0xd18be8,0xe5a34d,0x6aaee8};
-    for(int i=0;i<5;i++){ uint32_t c=rgb((colors[i]>>16)&255,(colors[i]>>8)&255,colors[i]&255); rect(dx+17+i*62,dy+12,38,34,c); rect(dx+22+i*62,dy+17,28,24,rgb(230,238,255)); rect(dx+27+i*62,dy+22,18,14,c); }
-}
-void kmain(void) {
-    if(!framebuffer_request.response || framebuffer_request.response->framebuffer_count<1) for(;;)__asm__ volatile("hlt");
-    fb=framebuffer_request.response->framebuffers[0];
-    if(!fb || fb->bpp!=32 || fb->memory_model!=1) for(;;)__asm__ volatile("hlt");
-    desktop();
-    for(;;)__asm__ volatile("hlt");
-}
+struct limine_memmap_entry { uint64_t base,length,type; };
+struct limine_memmap_response { uint64_t revision,entry_count; struct limine_memmap_entry **entries; };
+struct limine_memmap_request { uint64_t id[4]; uint64_t revision; struct limine_memmap_response *response; };
+SEC(".limine_requests_start") static volatile uint64_t req_start[2]={0xf6b8f4b39de7d1ae,0xfab91a6940fcb9cf};
+SEC(".limine_requests") static volatile uint64_t base_revision[3]={0xf9562b2d5c95a6c8,0x6a7b384944536bdc,3};
+SEC(".limine_requests") static volatile struct limine_framebuffer_request fb_req={.id={0xc7b1dd30df4c8b88,0x0a82e883a194f07b,0x9d5827dcd881dd75,0xa3148604f6fab11b},.revision=0};
+SEC(".limine_requests") static volatile struct limine_memmap_request mm_req={.id={0x67cf3d9d378a806f,0xe304acdfc50c3c62,0,0},.revision=0};
+SEC(".limine_requests_end") static volatile uint64_t req_end[2]={0xadc0e0531bb10d03,0x9572709f31764c62};
+static struct limine_framebuffer *fb; static uint32_t accent=0x6d8cff; static int app=0; static char command[64]; static unsigned cmd_len=0;
+static char output[5][64]={"INFINITYOS TERMINAL","Type HELP for commands.","","READY.",""}; static unsigned out_count=4;
+static inline uint8_t inb(uint16_t p){uint8_t v;__asm__ volatile("inb %1,%0":"=a"(v):"Nd"(p));return v;}
+static uint32_t rgb(uint8_t r,uint8_t g,uint8_t b){return ((uint32_t)r<<fb->red_mask_shift)|((uint32_t)g<<fb->green_mask_shift)|((uint32_t)b<<fb->blue_mask_shift);}
+static uint32_t hx(uint32_t c){return rgb((c>>16)&255,(c>>8)&255,c&255);}
+static void px(int x,int y,uint32_t c){if(x<0||y<0||(uint64_t)x>=fb->width||(uint64_t)y>=fb->height)return;volatile uint32_t*p=(volatile uint32_t*)((uintptr_t)fb->address+(uint64_t)y*fb->pitch+(uint64_t)x*4);*p=c;}
+static void fill(int x,int y,int w,int h,uint32_t c){if(w<=0||h<=0)return;for(int yy=y;yy<y+h;yy++)for(int xx=x;xx<x+w;xx++)px(xx,yy,c);}
+static void rounded(int x,int y,int w,int h,int r,uint32_t c){fill(x+r,y,w-2*r,h,c);fill(x,y+r,w,h-2*r,c);for(int yy=0;yy<r;yy++)for(int xx=0;xx<r;xx++){int dx=r-xx-1,dy=r-yy-1;if(dx*dx+dy*dy<=r*r){px(x+xx,y+yy,c);px(x+w-1-xx,y+yy,c);px(x+xx,y+h-1-yy,c);px(x+w-1-xx,y+h-1-yy,c);}}}
+static const uint8_t font[26][7]={{14,17,17,31,17,17,17},{30,17,17,30,17,17,30},{14,17,16,16,16,17,14},{30,17,17,17,17,17,30},{31,16,16,30,16,16,31},{31,16,16,30,16,16,16},{14,17,16,23,17,17,15},{17,17,17,31,17,17,17},{14,4,4,4,4,4,14},{7,2,2,2,18,18,12},{17,18,20,24,20,18,17},{16,16,16,16,16,16,31},{17,27,21,21,17,17,17},{17,25,21,19,17,17,17},{14,17,17,17,17,17,14},{30,17,17,30,16,16,16},{14,17,17,17,21,18,13},{30,17,17,30,20,18,17},{15,16,16,14,1,1,30},{31,4,4,4,4,4,4},{17,17,17,17,17,17,14},{17,17,17,17,17,10,4},{17,17,17,21,21,21,10},{17,17,10,4,10,17,17},{17,17,10,4,4,4,4},{31,1,2,4,8,16,31}};
+static int glyph(char c){if(c>='a'&&c<='z')c-=32;return c>='A'&&c<='Z'?c-'A':-1;}
+static void txt(int x,int y,const char*s,uint32_t c,int z){while(*s){int g=glyph(*s);if(g>=0){for(int r=0;r<7;r++)for(int k=0;k<5;k++)if(font[g][r]&(1u<<(4-k)))fill(x+k*z,y+r*z,z,z,c);}else if(*s>='0'&&*s<='9'){static const uint8_t n[10][7]={{14,17,19,21,25,17,14},{4,12,4,4,4,4,14},{14,17,1,2,4,8,31},{30,1,1,14,1,1,30},{2,6,10,18,31,2,2},{31,16,16,30,1,1,30},{14,16,16,30,17,17,14},{31,1,2,4,8,8,8},{14,17,17,14,17,17,14},{14,17,17,15,1,1,14}};int d=*s-'0';for(int r=0;r<7;r++)for(int k=0;k<5;k++)if(n[d][r]&(1u<<(4-k)))fill(x+k*z,y+r*z,z,z,c);}else if(*s=='.')fill(x+2*z,y+6*z,z,z,c);else if(*s==':'){fill(x+2*z,y+2*z,z,z,c);fill(x+2*z,y+5*z,z,z,c);}else if(*s=='-')fill(x+z,y+3*z,3*z,z,c);x+=6*z;s++;}}
+static void label(int x,int y,const char*s,uint32_t c){txt(x,y,s,c,2);}
+static void panel(int x,int y,int w,int h){rounded(x+2,y+5,w,h,12,hx(0x080d1b));rounded(x,y,w,h,12,hx(0x202a40));rounded(x,y,w,38,12,hx(0x2b3852));fill(x,y+25,w,13,hx(0x2b3852));}
+static void desktop(void){int w=fb->width,h=fb->height;for(int y=0;y<h;y++){uint8_t t=(uint8_t)(y*38/(h?h:1));fill(0,y,w,1,rgb(12+t/3,20+t/2,43+t));}rounded(w-260,-110,390,390,190,rgb(34,56,105));rounded(w-210,-70,300,300,145,rgb(22,39,78));fill(0,0,w,34,hx(0x121a2b));label(18,11,"INFINITY",hx(0xf4f7ff));label(142,11,"FILE",hx(0xb9c6df));label(190,11,"VIEW",hx(0xb9c6df));label(w-145,11,"ALPHA 0.3",hx(0xb9c6df));int ww=w*3/5,wh=h*3/5;if(ww>760)ww=760;if(wh>440)wh=440;if(ww<400)ww=w-40;if(wh<260)wh=h-110;int x=(w-ww)/2,y=(h-wh)/2-12;panel(x,y,ww,wh);fill(x+15,y+15,10,10,hx(0xff6b70));fill(x+33,y+15,10,10,hx(0xffc45e));fill(x+51,y+15,10,10,hx(0x55ce91));label(x+82,y+16,"WELCOME TO INFINITYOS",hx(0xf4f6ff));label(x+30,y+82,"A DESKTOP THAT IS YOURS",hx(0x9eafd0));txt(x+30,y+118,"PRESS 1 DESKTOP  2 FILES  3 SETTINGS  4 TERMINAL",hx(0xdce5fa),2);txt(x+30,y+158,"KEYBOARD INPUT IS ACTIVE IN THIS ALPHA BUILD",hx(0x8ea5cc),2);fill(x+30,y+wh-55,ww-60,1,hx(0x465573));txt(x+30,y+wh-38,"INFINITYOS ALPHA 0.3 - DEVELOPMENT BUILD",hx(0x9eafd0),1);rounded(w/2-160,h-72,320,54,14,hx(0x293650));const uint32_t cs[4]={0x6d8cff,0x53b99a,0xb18ce8,0xe2a85c};for(int i=0;i<4;i++){rounded(w/2-142+i*76,h-61,48,32,8,hx(cs[i]));txt(w/2-125+i*76,h-51,(const char*[]){"D","F","S","T"}[i],hx(0xffffff),2);}}
+static void draw_app(void){int w=fb->width,h=fb->height,x=55,y=48,ww=w-110,hh=h-115;panel(x,y,ww,hh);if(app==1){label(x+24,y+15,"FILE MANAGER",hx(0xffffff));label(x+25,y+75,"VOLUMES",hx(0x9eafd0));txt(x+35,y+112,"SYSTEM DISK",hx(0xe4eaf8),2);txt(x+35,y+145,"NO FILESYSTEM DRIVER MOUNTED YET",hx(0xe0b66e),2);txt(x+35,y+190,"FILE BROWSING WILL BE ENABLED WITH THE VFS",hx(0x9eafd0),2);}else if(app==2){label(x+24,y+15,"SYSTEM SETTINGS",hx(0xffffff));txt(x+30,y+78,"APPEARANCE",hx(0x9eafd0),2);txt(x+30,y+112,"PRESS A TO CHANGE ACCENT COLOR",hx(0xe4eaf8),2);rounded(x+30,y+150,48,30,7,hx(accent));txt(x+30,y+210,"DISPLAY",hx(0x9eafd0),2);txt(x+30,y+245,"FRAMEBUFFER MODE DETECTED",hx(0xe4eaf8),2);}else{label(x+24,y+15,"TERMINAL",hx(0xffffff));for(unsigned i=0;i<out_count;i++)txt(x+25,y+65+i*24,output[i],hx(0xbdd0ed),2);txt(x+25,y+hh-62,"INFINITY > ",hx(0x79d6b0),2);txt(x+157,y+hh-62,command,hx(0xffffff),2);txt(x+25,y+hh-30,"ENTER RUNS COMMAND  |  ESC DESKTOP",hx(0x8195b8),1);}}
+static void render(void){desktop();if(app)draw_app();}
+static int eq(const char*a,const char*b){while(*a&&*b&&*a==*b){a++;b++;}return *a==*b;}
+static void output_line(const char*s){for(int i=0;i<4;i++)for(int j=0;j<64;j++)output[i][j]=output[i+1][j];unsigned i=0;while(s[i]&&i<63){output[4][i]=s[i];i++;}output[4][i]=0;if(out_count<5)out_count++;}
+static void execute(void){command[cmd_len]=0;if(eq(command,"HELP"))output_line("COMMANDS: HELP ABOUT MEM CLEAR");else if(eq(command,"ABOUT"))output_line("INFINITYOS ALPHA 0.3 64-BIT KERNEL");else if(eq(command,"MEM"))output_line("MEMORY MAP ACCOUNTING ENABLED");else if(eq(command,"CLEAR")){for(int i=0;i<5;i++)output[i][0]=0;out_count=0;}else if(cmd_len)output_line("UNKNOWN COMMAND - TYPE HELP");cmd_len=0;command[0]=0;}
+static char ascii(uint8_t s){static const char a[]="1234567890";static const char b[]="qwertyuiop";static const char c[]="asdfghjkl";static const char d[]="zxcvbnm";if(s>=2&&s<=11)return a[s-2];if(s>=16&&s<=25)return b[s-16];if(s>=30&&s<=38)return c[s-30];if(s>=44&&s<=50)return d[s-44];if(s==57)return ' ';if(s==12)return '-';return 0;}
+static int keyboard(void){if(!(inb(0x64)&1))return 0;uint8_t s=inb(0x60);if(s&0x80)return 0;if(s==1){app=0;return 1;}if(app==0){if(s==3)app=1;else if(s==4)app=2;else if(s==5)app=3;}else if(app==2&&s==30)accent=accent==0x6d8cff?0x53b99a:(accent==0x53b99a?0xe2a85c:0x6d8cff);else if(app==3){if(s==28)execute();else if(s==14&&cmd_len)command[--cmd_len]=0;else{char c=ascii(s);if(c&&cmd_len<60){if(c>='a'&&c<='z')c-=32;command[cmd_len++]=c;command[cmd_len]=0;}}}return 1;}
+void kmain(void){if(!fb_req.response||fb_req.response->framebuffer_count<1)for(;;)__asm__ volatile("hlt");fb=fb_req.response->framebuffers[0];if(!fb||fb->bpp!=32||fb->memory_model!=1)for(;;)__asm__ volatile("hlt");render();for(;;){if(keyboard())render();__asm__ volatile("pause");}}

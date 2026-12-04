@@ -1,25 +1,20 @@
-# InfinityOS Alpha 0.2
+# InfinityOS Alpha 0.3
 
-This branch begins the move from the 16-bit boot-sector demo to a freestanding 64-bit kernel.
+InfinityOS is an experimental, freestanding x86-64 operating-system project using the Limine boot protocol. It is not yet a general-purpose OS.
 
-## Current milestone
-- Limine boot protocol entry.
-- 32-bit RGB framebuffer detection.
-- Draws a first graphical desktop directly from the kernel.
-- GitHub Actions builds a bootable ISO artifact.
+## Alpha 0.3 functionality
+- 64-bit freestanding kernel entry through Limine.
+- Framebuffer discovery and software drawing at the firmware-provided resolution.
+- A redesigned desktop/window layout with scalable placement.
+- Basic PS/2 keyboard polling for desktop navigation.
+- Desktop, file-manager prototype, settings prototype, and built-in command-line prototype.
+- Built-in terminal commands: HELP, ABOUT, MEM, CLEAR.
+- Keyboard shortcuts: 2 files, 3 settings, 4 terminal, ESC desktop; A changes accent in settings.
 
-## Build
-The hosted build runs from **Actions → Build InfinityOS → Run workflow**. When complete, download the **InfinityOS-Alpha-0.2-ISO** artifact.
+## Explicit limitations
+The file-manager and settings windows are UI prototypes, not complete services. The terminal is a tiny built-in command interpreter, not a POSIX shell. There is no filesystem, disk driver, USB storage, mouse driver, interrupt-driven input, pre-emptive multitasking, userspace, process isolation, networking, Wi-Fi, sound, GPU acceleration, package manager, or cloud sync. Keyboard support is basic PS/2 polling and depends on compatible emulated hardware. The renderer uses a bitmap font and software framebuffer drawing, without anti-aliasing or hardware acceleration.
 
-For a local Linux build, install GCC, GNU binutils, Make, xorriso and Git, then run:
+## Build and test
+GitHub Actions builds the bootable ISO. Open Actions, select Build InfinityOS, and download the InfinityOS-Alpha-0.3-ISO artifact after a successful run. Test in a compatible x86-64 emulator first. The original v86 emulator is 32-bit and is not suitable for this kernel.
 
-```sh
-make -C kernel CC=gcc LD=ld
-```
-
-The ISO packaging steps are in `.github/workflows/build-infinityos.yml`.
-
-## Important
-This is an early graphical kernel milestone, not a finished general-purpose operating system. It currently has no filesystem driver, USB mass-storage driver, Wi-Fi/network stack, sound, multitasking, application framework, or cloud sync. The screen is drawn by the kernel and currently does not yet have a functioning mouse or window manager.
-
-Do not install it over an existing operating system. Test in an emulator first. Writing an image to a USB drive erases that drive; only use a spare drive and verify its contents before writing.
+Do not install this experimental image over an existing operating system. Writing an image to USB erases the selected drive; only use a spare drive after verifying the image.
