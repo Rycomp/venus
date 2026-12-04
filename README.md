@@ -1,95 +1,44 @@
-# Venus
+# InfinityOS — bootable hobby OS prototype
 
-Venus is a Windows desktop network monitor and authorised WireGuard client
-manager, with a companion private WireGuard server installer. It is built with
-Python, PySide6 and psutil.
+InfinityOS is a small x86 BIOS-bootable operating-system experiment with a Python build/launch script and a QEMU virtual-machine configuration.
 
-> Venus is not a public VPN provider or Wi-Fi hotspot. The included WireGuard
-> server creates a private device-to-device overlay only. It does not route
-> general internet traffic, and Venus must not be used to bypass school,
-> workplace or organisation network rules.
+## What this first prototype does
 
-## Build the Windows app
+- `build.py` generates a 1.44 MiB bootable floppy image from scratch.
+- The image boots into a tiny 16-bit real-mode terminal using BIOS video and keyboard services.
+- It creates a separate 256 MiB virtual data-disk file for future filesystem work.
+- If QEMU is installed, the script launches the VM automatically.
+- It does not modify Windows boot settings, partitions, or files outside its own `build/` folder.
 
-Install Python 3.11 or newer, open PowerShell in the repository folder, and run:
+## Requirements
 
-```powershell
-py build.py
-```
+- Windows 10/11 (or another OS with a compatible QEMU executable)
+- Python 3.10+
+- QEMU system emulator (`qemu-system-i386`)
 
-The script installs any missing desktop build dependencies for the current
-Python user, generates the icon, builds a single-file Windows executable and
-copies it to `Venus.exe` in the repository root. No C++ compiler or administrator
-rights are required for the packaging step. Windows may still ask for
-administrator approval when installing or starting a WireGuard tunnel.
+Download QEMU from https://www.qemu.org/download/#windows. QEMU is the VM engine; InfinityOS supplies the guest boot image.
 
-To run from source instead:
+## Build and run
 
-```powershell
-py -m pip install -r requirements.txt
-py main.py
-```
+1. Extract this folder.
+2. Install QEMU for Windows.
+3. Right-click `build.py` and choose **Run with Python**, or run `py build.py` in PowerShell.
+4. Generated images appear in `build/` and the VM opens in a separate window.
 
-## Venus private network
+## Important storage note
 
-The project has two separate parts:
+The 256 MiB `infinity-drive.img` is a finite virtual disk placeholder. The current boot prototype does not yet contain a filesystem driver, network stack, cloud client, authentication, or remote storage. It is not infinite storage and does not upload files anywhere. Those are later milestones requiring real storage servers, network code, encryption, quotas, and recovery systems.
 
-- `cloud_server/`: a small FastAPI control-plane test service for device
-  enrolment, presence, admin listing and revocation. This is not a VPN data
-  plane and does not provision WireGuard peers.
-- `cloud_server/wireguard/`: an Ubuntu/Debian server installer that creates a
-  real WireGuard private overlay, adds peers and produces client profiles.
+## Safety
 
-Read [the WireGuard server guide](cloud_server/wireguard/README.md) before
-deploying. You need a Linux host you own or are authorised to administer, a
-public IP/DNS name, and an inbound UDP port. A permanently free cloud server
-is not guaranteed; this repository cannot create a cloud VM or pay a provider.
-A parent/guardian should help with hosting accounts and any payment.
+This prototype runs as a normal user process inside QEMU. It does not install a bootloader on your PC, repartition a drive, replace Windows, or require administrator privileges.
 
-The WireGuard clients are restricted to `10.77.0.0/24`. There is no
-`0.0.0.0/0` route, NAT or internet gateway. The tunnel is for reaching the
-server and other authorised devices on the private overlay. Import a generated
-client profile into the official WireGuard for Windows app, then select that
-profile in Venus under **Connections**.
+## Roadmap
 
-## Wi-Fi hotspot on Windows\n\nOpen Venus **Hotspot** and choose **Open Windows Hotspot Settings**. Windows 10/11 controls the network name, password, compatible Wi-Fi adapter, and which connection is shared. In Windows, select the internet connection to share, choose Wi-Fi, and turn on Mobile hotspot. Nearby devices can then join using the credentials shown by Windows.\n\nVenus delegates hotspot operation to Windows rather than silently changing adapter or firewall settings. A compatible Wi-Fi adapter and any permissions required by Windows are still necessary. The local hotspot is separate from the remote WireGuard overlay. Use sharing only on connections and devices you are authorised to manage.\n\n## Desktop features
+1. Add a filesystem and persistent file operations to the guest OS.
+2. Add a protected virtual-disk format and disk tools.
+3. Add a network driver and authenticated encrypted cloud-storage client.
+4. Add a graphical desktop and applications.
+5. Add snapshots, sync, quotas, and multi-device access.
 
-- Live upload/download throughput from local adapter counters.
-- Latency, jitter and rolling packet-loss estimates.
-- Network adapter, local IP, gateway and DNS details.
-- Read-only DNS, latency and TCP/HTTPS diagnostics.
-- Local interruption history and monitoring sessions.
-- Explicitly configured WireGuard tunnel control.\n- Windows Mobile Hotspot integration through the native settings page.
-- Settings persistence and optional system-tray behaviour.
-
-## Local API test
-
-Install all dependencies and start the control-plane service locally:
-
-```powershell
-py -m pip install -r requirements.txt
-$env:VENUS_ENROLLMENT_KEY = py -c "import secrets; print(secrets.token_urlsafe(32))"
-$env:VENUS_ADMIN_KEY = py -c "import secrets; print(secrets.token_urlsafe(32))"
-py -m uvicorn cloud_server.app:app --host 127.0.0.1 --port 8765
-```
-
-The service is local-only by default. See [cloud server documentation](cloud_server/README.md).
-
-## Tests
-
-```powershell
-py -m pip install -r requirements-dev.txt
-py -m pytest -q
-```
-
-GitHub Actions also checks the Windows app/API and validates the Linux installer
-script syntax.
-
-## Security and limitations
-
-- The project has not undergone an independent security audit.
-- Keep server private keys, client profiles, enrolment keys and admin keys secret.
-- Do not expose the early control-plane API directly to the public internet.
-- Use only on devices and networks you own or are authorised to administer.
-- Public deployment requires appropriate hosting, TLS for any public API,
-  firewall review, updates, backups, monitoring and abuse controls.
+This is an experimental hobby OS, not a production operating system.
