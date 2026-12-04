@@ -169,7 +169,7 @@ class MainWindow(QMainWindow):
         info = QFrame(); info.setObjectName("Card"); info_layout = QVBoxLayout(info)
         info_layout.setContentsMargins(20,16,20,16)
         info_layout.addWidget(QLabel("How to turn it on", objectName="Section"))
-        steps = QLabel("1. Open Windows Hotspot Settings above.\\n2. Choose the internet connection to share.\\n3. Set 'Share over' to Wi-Fi.\\n4. Turn on Mobile hotspot.\\n5. Connect your other devices using the network name and password shown by Windows.")
+        steps = QLabel("1. Open Windows Hotspot Settings above.\n2. Choose the internet connection to share.\n3. Set 'Share over' to Wi-Fi.\n4. Turn on Mobile hotspot.\n5. Connect your other devices using the network name and password shown by Windows.")
         steps.setWordWrap(True); info_layout.addWidget(steps)
         l.addWidget(info)
         warning = QLabel("Windows creates and broadcasts the local Wi-Fi network. Venus does not generate a Wi-Fi signal itself, store your hotspot password, or bypass adapter, administrator or network-policy restrictions. The cloud WireGuard network is separate from this local hotspot.")
